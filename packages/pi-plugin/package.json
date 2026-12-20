@@ -4,7 +4,7 @@
 	"type": "module",
 	"description": "Pi and OMP coding agent extension for Magic Context — cross-session memory and context management",
 	"main": "dist/index.js",
-	"license": "MIT",
+	"license": "SEE LICENSE IN LICENSE",
 	"author": "ualtinok",
 	"keywords": [
 		"pi",

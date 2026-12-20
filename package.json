@@ -1,4 +1,5 @@
 {
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "packageManager": "bun@1.4.2",
   "engines": {
