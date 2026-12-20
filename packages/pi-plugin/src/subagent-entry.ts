@@ -151,6 +151,8 @@ export default function magicContextSubagentExtension(pi: ExtensionAPI): void {
 				// subagent tool guard must not apply to them.
 				denySubagentMemoryTools: false,
 				allowDreamerActions: dreamerActionsEnabled,
+				dreamerFoldIntoCategoryEntry:
+					cfg.memory.fold_into_category_entry === true,
 				// `--no-session` children resolve getSessionId() to the ephemeral
 				// child session, so session-scoped ctx_note/ctx_expand would write
 				// orphaned notes / expand an empty transcript. Drop them; keep ctx_search.

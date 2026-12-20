@@ -432,6 +432,11 @@ export interface CtxMemoryToolDeps {
 	/** When true, Curate-only execution fields and guards are enabled. The separate
 	 *  ctx_memory_list registration uses this mode to reuse the list handler. */
 	allowDreamerActions?: boolean;
+	/** `memory.fold_into_category_entry` seen by the dreamer child. A dreamer child has
+	 *  no session to resolve the flag for, so the primary entry passes the config value
+	 *  through. When set, `write` from a curate child is refused: curate manages rows
+	 *  by id (merge/archive) and a one-entry-per-category project must not be split. */
+	dreamerFoldIntoCategoryEntry?: boolean;
 	/** When true (primary Pi entry only), a pi-subagents child session is refused. */
 	denySubagentSessions?: boolean;
 }
@@ -676,6 +681,16 @@ export function createCtxMemoryTool(
 				}
 				const writeCategoryRefusal = categoryRefusal(rawCategory);
 				if (writeCategoryRefusal) return err(writeCategoryRefusal);
+
+				// One-entry-per-category project (memory.fold_into_category_entry): curate's
+				// split path is closed. Curate still merges and archives by id; a `write`
+				// here would mint a second row in a category the project keeps to one entry.
+				// Refuse BEFORE any hash lookup so the refusal is not an existence oracle.
+				if (dreamerAllowed && deps.dreamerFoldIntoCategoryEntry === true) {
+					return err(
+						"Error: this project keeps one entry per category (memory.fold_into_category_entry); curate cannot write a new memory. Merge or update the existing entry instead.",
+					);
+				}
 
 				const existing = getMemoryByHash(
 					deps.db,

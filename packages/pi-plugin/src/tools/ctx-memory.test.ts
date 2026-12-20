@@ -122,6 +122,124 @@ describe("createCtxMemoryTool", () => {
 		}
 	});
 
+	it("refuses a curate write on a one-entry-per-category project, still merges and archives", async () => {
+		const db = createTestDb();
+		try {
+			const ctx = fakeContext("ses-curate-no-write");
+			const identity = resolveProjectIdentity(ctx.cwd);
+			const first = insertMemory(db, {
+				projectPath: identity,
+				category: "PROJECT_RULES",
+				content: "rule one",
+				sourceSessionId: "ses-curate-no-write",
+				sourceType: "dreamer",
+			});
+			const second = insertMemory(db, {
+				projectPath: identity,
+				category: "PROJECT_RULES",
+				content: "rule one, worded again",
+				sourceSessionId: "ses-curate-no-write",
+				sourceType: "dreamer",
+			});
+			const tool = createCtxMemoryTool({
+				db,
+				memoryEnabled: true,
+				embeddingEnabled: false,
+				allowDreamerActions: true,
+				dreamerFoldIntoCategoryEntry: true,
+			});
+			const signal = new AbortController().signal;
+
+			const written = await tool.execute(
+				"call-write",
+				{
+					action: "write",
+					ids: [],
+					content: "a split fact",
+					category: "PROJECT_RULES",
+				},
+				signal,
+				undefined,
+				ctx as never,
+			);
+			expect(written.isError).toBe(true);
+			expect(written.content[0]?.text).toContain(
+				"curate cannot write a new memory",
+			);
+			expect(getMemoriesByProject(db, identity).length).toBe(2);
+
+			const merged = await tool.execute(
+				"call-merge",
+				{
+					action: "merge",
+					ids: [first.id, second.id],
+					content: "rule one",
+					category: "PROJECT_RULES",
+				},
+				signal,
+				undefined,
+				ctx as never,
+			);
+			expect(merged.isError).toBeUndefined();
+			const remaining = getMemoriesByProject(db, identity);
+			expect(remaining.length).toBe(1);
+			expect(remaining[0]?.content).toBe("rule one");
+
+			// Archive needs a surviving same-category successor (curate safety): the
+			// successor must be named through superseded_by, not merely exist.
+			const successor = insertMemory(db, {
+				projectPath: identity,
+				category: "PROJECT_RULES",
+				content: "rule one, final wording",
+				sourceSessionId: "ses-curate-no-write",
+				sourceType: "dreamer",
+			});
+			const archived = await tool.execute(
+				"call-archive",
+				{
+					action: "archive",
+					ids: [remaining[0]!.id],
+					content: "",
+					category: "PROJECT_RULES",
+					superseded_by: successor.id,
+				},
+				signal,
+				undefined,
+				ctx as never,
+			);
+			expect(archived.isError).toBeUndefined();
+			expect(getMemoryById(db, remaining[0]!.id)?.status).toBe("archived");
+			expect(getMemoriesByProject(db, identity).map((m) => m.id)).toEqual([
+				successor.id,
+			]);
+
+			// Without the flag the same child keeps the split path.
+			const plain = createCtxMemoryTool({
+				db,
+				memoryEnabled: true,
+				embeddingEnabled: false,
+				allowDreamerActions: true,
+			});
+			const before = getMemoriesByProject(db, identity).length;
+			const split = await plain.execute(
+				"call-write-plain",
+				{
+					action: "write",
+					ids: [],
+					content: "a second fact",
+					category: "PROJECT_RULES",
+				},
+				signal,
+				undefined,
+				ctx as never,
+			);
+			expect(split.isError).toBeUndefined();
+			expect(getMemoriesByProject(db, identity).length).toBe(before + 1);
+		} finally {
+			closeQuietly(db);
+		}
+	});
+
 	it("advertises limit only where the list action can run (issue 575)", () => {
 		const db = createTestDb();
 		try {

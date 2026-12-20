@@ -89,6 +89,10 @@ export interface RegisterToolsOptions {
 	/** When true, register the separate ctx_memory_list tool and enable Curate-only
 	 *  execution fields. Set only by the lean dreamer subagent extension. */
 	allowDreamerActions?: boolean;
+	/** The config's `memory.fold_into_category_entry`, passed to the dreamer child
+	 *  (which has no session to resolve it for). Closes curate's `write` (split) path
+	 *  on a one-entry-per-category project. */
+	dreamerFoldIntoCategoryEntry?: boolean;
 	/** Number of recent tags that ctx_reduce should treat as protected
 	 *  (deferred drops instead of immediate). Should match `magic_context.protected_tags`. */
 	protectedTags?: number;
@@ -218,6 +222,7 @@ export function registerMagicContextTools(
 			memoryEnabled: opts.memoryEnabled,
 			embeddingEnabled: opts.embeddingEnabled,
 			allowDreamerActions: opts.allowDreamerActions ?? false,
+			dreamerFoldIntoCategoryEntry: opts.dreamerFoldIntoCategoryEntry,
 			denySubagentSessions: opts.denySubagentMemoryTools !== false,
 			resolveProjectIdentity,
 			resolveFoldIntoCategoryEntry: opts.resolveFoldIntoCategoryEntry
